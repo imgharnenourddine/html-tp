@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Client HTTP Minimaliste</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: monospace;
+      background: #f5f5f0;
+      color: #1a1a1a;
+      padding: 2rem;
+      min-height: 100vh;
+    }
+    h1 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+      color: #444;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+    .client {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .row { display: flex; gap: 8px; align-items: stretch; }
+
+    select#method {
+      width: 110px;
+      font-family: monospace;
+      font-size: 13px;
+      background: #fff;
+      color: #1a1a1a;
+      border: 1.5px solid #ccc;
+      border-radius: 8px;
+      padding: 0 10px;
+      height: 38px;
+      cursor: pointer;
+    }
+    input[type=text] {
+      flex: 1;
+      height: 38px;
+      padding: 0 12px;
+      font-family: monospace;
+      font-size: 13px;
+      background: #fff;
+      color: #1a1a1a;
+      border: 1.5px solid #ccc;
+      border-radius: 8px;
+      outline: none;
+    }
+    input[type=text]:focus { border-color: #888; }
+
+    button#send-btn {
+      height: 38px;
+      padding: 0 20px;
+      font-family: monospace;
+      font-size: 13px;
+      font-weight: 600;
+      background: #1a1a1a;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button#send-btn:hover { opacity: 0.85; }
+    button#send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    button#add-header {
+      width: 38px;
+      height: 38px;
+      font-size: 20px;
+      background: #fff;
+      color: #1a1a1a;
+      border: 1.5px solid #ccc;
+      border-radius: 8px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    button#add-header:hover { background: #f0f0ea; }
+
+    .header-row { display: flex; gap: 8px; align-items: center; }
+    .header-row input { height: 34px; font-size: 12px; }
+    .header-row .del-btn {
+      width: 28px; height: 28px;
+      font-size: 18px;
+      background: none;
+      color: #999;
+      border: none;
+      cursor: pointer;
+      border-radius: 4px;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .header-row .del-btn:hover { color: #c0392b; background: #fdecea; }
+
+    textarea {
+      width: 100%;
+      font-family: monospace;
+      font-size: 12px;
+      padding: 12px;
+      background: #fff;
+      color: #1a1a1a;
+      border: 1.5px solid #ccc;
+      border-radius: 12px;
+      resize: vertical;
+      outline: none;
+      min-height: 130px;
+      line-height: 1.6;
+    }
+    textarea:focus { border-color: #888; }
+
+    .divider {
+      border: none;
+      border-top: 2px solid #ddd;
+      margin: 4px 0;
+    }
+
+    .response-box {
+      border: 1.5px solid #ccc;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #fff;
+    }
+    .resp-meta {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 10px 14px;
+      background: #f0f0ea;
+      border-bottom: 1px solid #ddd;
+      flex-wrap: wrap;
+    }
+    .status-badge {
+      font-family: monospace;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 20px;
+    }
+    .status-2xx { background: #d4edda; color: #155724; }
+    .status-3xx { background: #fff3cd; color: #856404; }
+    .status-4xx, .status-5xx { background: #f8d7da; color: #721c24; }
+
+    .resp-time { font-size: 12px; color: #777; font-family: monospace; }
+
+    .resp-tabs { display: flex; border-bottom: 1px solid #ddd; }
+    .tab-btn {
+      padding: 8px 14px;
+      font-size: 12px;
+      font-family: monospace;
+      background: none;
+      border: none;
+      color: #888;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+    }
+    .tab-btn.active { color: #1a1a1a; border-bottom: 2px solid #1a1a1a; }
+    .tab-btn:hover:not(.active) { color: #1a1a1a; }
+
+    .resp-content {
+      padding: 12px 14px;
+      min-height: 130px;
+      max-height: 280px;
+      overflow: auto;
+    }
+    pre {
+      font-family: monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: #1a1a1a;
+    }
+    .empty-state {
+      color: #aaa;
+      font-size: 13px;
+      font-family: monospace;
+      padding: 36px 0;
+      text-align: center;
+    }
+    .loading {
+      color: #888;
+      font-size: 13px;
+      font-family: monospace;
+      padding: 36px 0;
+      text-align: center;
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    .section-label {
+      font-size: 11px;
+      font-family: monospace;
+      color: #aaa;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+
+<div class="client">
+  <h1>Client HTTP</h1>
+
+  <!-- Ligne méthode + URL + bouton -->
+  <div class="row">
+    <select id="method">
+      <option>GET</option>
+      <option>POST</option>
+      <option>PUT</option>
+      <option>PATCH</option>
+      <option>DELETE</option>
+      <option>HEAD</option>
+      <option>OPTIONS</option>
+    </select>
+    <input type="text" id="url" placeholder="https://api.example.com/endpoint" />
+    <button id="send-btn" onclick="sendRequest()">Envoyer</button>
+  </div>
+
+  <!-- Headers -->
+  <div>
+    <label class="section-label">Headers</label>
+    <div id="headers-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+    <div class="row" style="margin-top:6px;">
+      <button id="add-header" onclick="addHeader()" title="Ajouter un header">+</button>
+      <span style="font-size:12px;color:#aaa;align-self:center;">Ajouter un header</span>
+    </div>
+  </div>
+
+  <!-- Body -->
+  <div>
+    <label class="section-label">Body</label>
+    <textarea id="body" placeholder='{ "key": "value" }' rows="5"></textarea>
+  </div>
+
+  <hr class="divider" />
+
+  <!-- Réponse -->
+  <div class="response-box" id="response-section">
+    <div id="empty-resp" class="empty-state">↑ Envoyez une requête pour voir la réponse</div>
+    <div id="loading-resp" class="loading" style="display:none;">Envoi en cours…</div>
+    <div id="resp-data" style="display:none;">
+      <div class="resp-meta">
+        <span class="status-badge" id="status-badge"></span>
+        <span class="resp-time" id="resp-time"></span>
+        <span class="resp-time" id="resp-size"></span>
+      </div>
+      <div class="resp-tabs">
+        <button class="tab-btn active" onclick="switchTab('body', this)">Body</button>
+        <button class="tab-btn" onclick="switchTab('headers', this)">Headers</button>
+      </div>
+      <div class="resp-content">
+        <pre id="resp-body-pre"></pre>
+        <pre id="resp-headers-pre" style="display:none;"></pre>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  let headerCount = 0;
+
+  function addHeader(key = '', val = '') {
+    headerCount++;
+    const id = 'h' + headerCount;
+    const div = document.createElement('div');
+    div.className = 'header-row';
+    div.id = id;
+    div.innerHTML = `
+      <input type="text" placeholder="Header key" style="flex:1;" value="${escHtml(key)}">
+      <input type="text" placeholder="Header value" style="flex:2;" value="${escHtml(val)}">
+      <button class="del-btn" onclick="document.getElementById('${id}').remove()" title="Supprimer">×</button>
+    `;
+    document.getElementById('headers-list').appendChild(div);
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+  }
+
+  function getHeaders() {
+    const rows = document.querySelectorAll('#headers-list .header-row');
+    const headers = {};
+    rows.forEach(row => {
+      const inputs = row.querySelectorAll('input');
+      const k = inputs[0].value.trim();
+      const v = inputs[1].value.trim();
+      if (k) headers[k] = v;
+    });
+    return headers;
+  }
+
+  function switchTab(tab, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('resp-body-pre').style.display = tab === 'body' ? '' : 'none';
+    document.getElementById('resp-headers-pre').style.display = tab === 'headers' ? '' : 'none';
+  }
+
+  function formatBytes(n) {
+    if (n < 1024) return n + ' B';
+    return (n / 1024).toFixed(1) + ' KB';
+  }
+
+  function getStatusClass(code) {
+    if (code >= 200 && code < 300) return 'status-2xx';
+    if (code >= 300 && code < 400) return 'status-3xx';
+    if (code >= 400 && code < 500) return 'status-4xx';
+    return 'status-5xx';
+  }
+
+  async function sendRequest() {
+    const url = document.getElementById('url').value.trim();
+    if (!url) { document.getElementById('url').focus(); return; }
+
+    const method = document.getElementById('method').value;
+    const bodyVal = document.getElementById('body').value.trim();
+    const customHeaders = getHeaders();
+
+    // Afficher loading
+    document.getElementById('empty-resp').style.display = 'none';
+    document.getElementById('resp-data').style.display = 'none';
+    document.getElementById('loading-resp').style.display = '';
+    document.getElementById('send-btn').disabled = true;
+
+    const start = Date.now();
+
+    try {
+      const opts = {
+        method,
+        headers: { 'Accept': 'application/json', ...customHeaders }
+      };
+
+      if (['POST', 'PUT', 'PATCH'].includes(method) && bodyVal) {
+        opts.body = bodyVal;
+        if (!customHeaders['Content-Type']) {
+          opts.headers['Content-Type'] = 'application/json';
+        }
+      }
+
+      const res = await fetch(url, opts);
+      const elapsed = Date.now() - start;
+      const text = await res.text();
+
+      // Formater le JSON si possible
+      let pretty = text;
+      try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch (e) {}
+
+      // Statut
+      const badge = document.getElementById('status-badge');
+      badge.textContent = res.status + ' ' + res.statusText;
+      badge.className = 'status-badge ' + getStatusClass(res.status);
+
+      // Méta
+      document.getElementById('resp-time').textContent = elapsed + ' ms';
+      document.getElementById('resp-size').textContent = formatBytes(new Blob([text]).size);
+
+      // Body
+      document.getElementById('resp-body-pre').textContent = pretty || '(corps vide)';
+
+      // Headers
+      const hLines = [];
+      res.headers.forEach((v, k) => hLines.push(k + ': ' + v));
+      document.getElementById('resp-headers-pre').textContent = hLines.join('\n') || '(aucun header)';
+
+      document.getElementById('resp-data').style.display = '';
+
+    } catch (err) {
+      const badge = document.getElementById('status-badge');
+      badge.textContent = 'Erreur réseau';
+      badge.className = 'status-badge status-4xx';
+      document.getElementById('resp-time').textContent = (Date.now() - start) + ' ms';
+      document.getElementById('resp-size').textContent = '';
+      document.getElementById('resp-body-pre').textContent =
+        err.message + '\n\nNote : Les requêtes CORS vers des APIs externes peuvent être bloquées par le navigateur.';
+      document.getElementById('resp-headers-pre').textContent = '';
+      document.getElementById('resp-data').style.display = '';
+
+    } finally {
+      document.getElementById('loading-resp').style.display = 'none';
+      document.getElementById('send-btn').disabled = false;
+    }
+  }
+
+  // Envoyer avec Entrée dans le champ URL
+  document.getElementById('url').addEventListener('keydown', e => {
+    if (e.key === 'Enter') sendRequest();
+  });
+
+  // Header par défaut
+  addHeader('Content-Type', 'application/json');
+</script>
+
+</body>
+</html>
